@@ -417,6 +417,7 @@ a {
   word-break: break-word;
 }
 
+/* 今日簡報摘要與條列 */
 .summary-callout {
   background: var(--bg-warm);
   border-left: 4px solid var(--rose-soft);
@@ -425,12 +426,24 @@ a {
   font-size: 14px;
 }
 
+.summary-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  word-break: break-word;
+}
+
+.summary-list li + li {
+  margin-top: 5px;
+}
+
 .cycle-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 4px;
   font-size: 13px;
   color: var(--ink-muted);
 }
@@ -462,6 +475,63 @@ a {
   border-top: 1px dashed var(--border);
   font-size: 12.5px;
   color: var(--ink-muted);
+}
+
+/* 口頭回報區塊 */
+.oral-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.oral-block {
+  background: var(--bg-warm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.oral-date {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--slate-deep);
+  margin-bottom: 6px;
+}
+
+.oral-section + .oral-section {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.oral-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--slate-tint);
+  color: var(--slate-deep);
+  margin-bottom: 4px;
+}
+
+.oral-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.oral-list {
+  margin: 2px 0 0 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.oral-list li + li {
+  margin-top: 4px;
 }
 
 /* 進度條 */
@@ -529,6 +599,65 @@ a {
 
 .clean-list li + li {
   margin-top: 6px;
+}
+
+/* 活動地點預設隱藏，點擊活動展開 */
+.clean-list li.event-li {
+  margin-bottom: 6px;
+}
+
+details.event-fold {
+  display: block;
+}
+
+details.event-fold > summary.event-summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline;
+  user-select: none;
+}
+
+details.event-fold > summary.event-summary::-webkit-details-marker {
+  display: none;
+}
+
+details.event-fold > summary.event-summary::after {
+  content: " ▾";
+  font-size: 11px;
+  color: var(--ink-muted);
+  opacity: 0.7;
+}
+
+details.event-fold[open] > summary.event-summary::after {
+  content: " ▴";
+  color: var(--rose-deep);
+}
+
+.event-loc {
+  margin: 4px 0 2px 0;
+  padding: 5px 9px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  background: var(--bg-warm);
+  border-left: 3px solid var(--slate-soft);
+  border-radius: 0 6px 6px 0;
+  line-height: 1.5;
+}
+
+/* 停課／取消活動：變灰＋刪除線 */
+.is-cancelled,
+.is-cancelled .task-title,
+.is-cancelled .task-time,
+.is-cancelled .task-note {
+  color: var(--ink-muted) !important;
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
+.task-item.is-cancelled {
+  background: #F4F1EF;
+  border-color: var(--border);
+  border-left-color: #B9ADA7;
 }
 
 .upcoming-day {
@@ -869,7 +998,8 @@ a {
   flex-shrink: 0;
 }
 
-.icon-btn {
+.icon-btn,
+.btn-text {
   border: 1px solid transparent;
   background: transparent;
   color: var(--ink-muted);
@@ -883,13 +1013,15 @@ a {
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.icon-btn:hover {
+.icon-btn:hover,
+.btn-text:hover {
   background: rgba(43, 34, 30, 0.06);
   color: var(--ink);
 }
 
 .task-actions .icon-btn:last-child:hover,
-.icon-btn[data-action="delete"]:hover {
+.icon-btn[data-action="delete"]:hover,
+.btn-text-danger:hover {
   background: var(--zone-red-bg);
   border-color: var(--zone-red-border);
   color: var(--rose-deep);
@@ -1181,16 +1313,13 @@ a {
   background: var(--rose-deep);
 }
 
-/* 次要數據預設收合 (<details>) */
-details {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+/* 次要數據預設收合 (<details> / .fold-card) */
+details.fold-card {
+  padding: 0;
   overflow: hidden;
 }
 
-details > summary {
+details.fold-card > summary.fold-summary {
   list-style: none;
   cursor: pointer;
   padding: 14px 18px;
@@ -1206,43 +1335,69 @@ details > summary {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-details > summary::-webkit-details-marker {
+details.fold-card > summary.fold-summary::-webkit-details-marker {
   display: none;
 }
 
-details > summary::after {
+details.fold-card > summary.fold-summary::after {
   content: "+";
   font-size: 16px;
   font-weight: 700;
   color: var(--ink-muted);
   line-height: 1;
-  transition: transform 0.15s ease, color 0.15s ease;
 }
 
-details[open] > summary {
+details.fold-card[open] > summary.fold-summary {
   border-bottom: 1px solid var(--border);
   color: var(--rose-deep);
 }
 
-details[open] > summary::after {
+details.fold-card[open] > summary.fold-summary::after {
   content: "−";
   color: var(--rose-deep);
 }
 
-details > summary:hover {
+details.fold-card > summary.fold-summary:hover {
   background: var(--rose-tint);
   color: var(--rose-deep);
 }
 
-details > :not(summary) {
+details.fold-card > .fold-body {
   padding: 16px 18px;
 }
 
-details > .card {
-  border: none;
-  box-shadow: none;
-  border-radius: 0;
-  margin: 0;
+/* 卡片內小型折疊（如昨日日曆紀錄） */
+details.sub-details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-warm);
+  padding: 8px 12px;
+}
+
+details.sub-details > summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--slate-deep);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+details.sub-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.sub-details > summary::after {
+  content: "+";
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+details.sub-details[open] > summary::after {
+  content: "−";
 }
 
 /* 過去日期預設收合 */
@@ -1256,16 +1411,34 @@ details.day-card.is-past[open] {
 }
 
 details.day-card.is-past > summary.day-card-head {
+  list-style: none;
+  cursor: pointer;
   padding: 11px 14px;
   border-bottom: none;
   background: var(--bg-warm);
   font-size: 14px;
+  color: var(--ink-muted);
+  user-select: none;
+}
+
+details.day-card.is-past > summary.day-card-head::-webkit-details-marker {
+  display: none;
+}
+
+details.day-card.is-past > summary.day-card-head::after {
+  content: "+";
+  font-size: 15px;
+  font-weight: 700;
   color: var(--ink-muted);
 }
 
 details.day-card.is-past[open] > summary.day-card-head {
   border-bottom: 1px solid var(--border);
   color: var(--ink);
+}
+
+details.day-card.is-past[open] > summary.day-card-head::after {
+  content: "−";
 }
 
 details.day-card.is-past > .day-card-body {
@@ -1293,10 +1466,10 @@ details.day-card.is-past > .day-card-body {
   .card {
     padding: 15px 14px;
   }
-  details > summary {
+  details.fold-card > summary.fold-summary {
     padding: 12px 14px;
   }
-  details > :not(summary) {
+  details.fold-card > .fold-body {
     padding: 14px;
   }
   .kpi-grid {
