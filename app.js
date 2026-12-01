@@ -2,7 +2,7 @@
  * Mirriam Daily & Weekly Board 前端應用程式（純靜態零建置，適用 GitHub Pages）
  *
  * 部署時若想直接固定連線網址，可於下方 DEFAULT_API_URL 填入你的 GAS Web App (/exec) URL，
- * 亦可留空並透過網頁右上角「⚙️ 連線設定」存在本機 localStorage。
+ * 亦可留空並透過網頁右上角「設定」存在本機 localStorage。
  */
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycby05fp4vZkLg9mVQg4Aco-KZ9zYO0AOI_suPEz2dwFzMXWDoMosMcrBq2F3jQgDJuQ/exec';
 
@@ -93,6 +93,15 @@ function escapeHtml(str) {
 function formatNumber(n) {
   const num = Number(n) || 0;
   return Math.round(num).toLocaleString('en-US');
+}
+
+function formatOralLines(text) {
+  const parts = String(text || '')
+    .split(/\r?\n|[；;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length <= 1) return `<p class="oral-text">${escapeHtml(text || '')}</p>`;
+  return `<ul class="oral-list">${parts.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul>`;
 }
 
 /* ============================================================================
@@ -233,7 +242,7 @@ function buildSampleBriefing(dateStr) {
       tip: '恢復常規紅區節奏，守住每日最多 2 個深度工作區塊與 21:30 認知關機線。',
       isAlert: false
     },
-    summary: `目前為示範預覽模式（${dateStr} 週${wd}）。請點選右上角「⚙️ 連線設定」填入 GAS Web App URL，即可即時讀取試算表與所有子日曆。`,
+    summary: `目前為示範預覽模式（${dateStr} 週${wd}）。請點選右上角「設定」填入 GAS Web App URL，即可即時讀取試算表與所有子日曆。`,
     calendarData: {
       semesterWeek: 'W12',
       todayEvents: [
@@ -255,7 +264,7 @@ function buildSampleBriefing(dateStr) {
     },
     courseData: {
       oralReports: [
-        { dateStr: addDays(dateStr, -1), done: '已完成口譯單詞預習與舊約教材摘要', note: '示範口頭回報資料' }
+        { dateStr: addDays(dateStr, -1), done: '已完成口譯單詞預習；舊約教材摘要', note: '示範口頭回報資料' }
       ],
       urgentTodos: [
         { course: '翻譯科技', category: '本週作業', item: '練習使用光華雙語語料庫', dueStr: addDays(dateStr, 3), note: '排於週四下午或週六黃金區塊' }
@@ -352,7 +361,6 @@ async function apiPost(action, body = {}) {
     payload.token = state.apiToken;
   }
 
-  // 使用 text/plain 避開 Google Apps Script CORS preflight 攔截
   const res = await fetch(state.apiUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -596,10 +604,6 @@ function renderBriefingView() {
   const pomo = m.pomoData || { recentDays: [] };
   const cycle = m.cycleStatus || {};
 
-  const todayShortSummary = todayEvents.length > 0
-    ? todayEvents.slice(0, 3).map((e) => e.title).join('、') + (todayEvents.length > 3 ? ' 等' : '')
-    : '今日無已排定行程';
-
   const wordsBar = Math.min(100, Math.max(0, Number(vomSum.wordsPct) || 0));
   const hoursBar = Math.min(100, Math.max(0, Number(vomSum.hoursPct) || 0));
   const bibleBar = Math.min(100, Math.max(0, Number(ot.biblePct) || 0));
@@ -610,21 +614,28 @@ function renderBriefingView() {
         const loc = ev.location ? `（${escapeHtml(ev.location)}）` : '';
         return `<li><strong>${escapeHtml(ev.timeLabel)}</strong> ${escapeHtml(ev.title)}${loc}</li>`;
       }).join('')
-    : '<li>今日暫無已排定行程，依日常節奏保護綠區緩衝並守住 21:30 關機線。</li>';
+    : '<li>今日無已排定行程，保留綠區緩衝並守住 21:30 關機線。</li>';
 
-  const reviewItems = [];
-  (course.oralReports || []).forEach((rep) => {
-    const mmdd = (rep.dateStr || '').slice(5).replace('-', '/');
-    if (rep.done) reviewItems.push(`【口頭回報 ${escapeHtml(mmdd)}】${escapeHtml(rep.done)}`);
-    if (rep.note) reviewItems.push(`【補充備註 ${escapeHtml(mmdd)}】${escapeHtml(rep.note)}`);
-  });
-  yesterdayEvents.forEach((yev) => {
-    const loc = yev.location ? `，${escapeHtml(yev.location)}` : '';
-    reviewItems.push(`<strong>${escapeHtml(yev.timeLabel)}</strong> ${escapeHtml(yev.title)}${loc}`);
-  });
-  const reviewHtml = reviewItems.length > 0
-    ? reviewItems.map((x) => `<li>${x}</li>`).join('')
-    : '<li>昨日無額外日曆紀錄或口頭回報。</li>';
+  // 口頭回報獨立排版（每筆分區、自動分行）
+  const oralHtml = (course.oralReports || []).length > 0
+    ? course.oralReports.map((rep) => {
+        const mmdd = (rep.dateStr || '').slice(5).replace('-', '/');
+        return `
+          <div class="oral-block">
+            <div class="oral-date">${escapeHtml(mmdd)} 回報</div>
+            ${rep.done ? `<div class="oral-section"><span class="oral-tag">已完成</span>${formatOralLines(rep.done)}</div>` : ''}
+            ${rep.note ? `<div class="oral-section"><span class="oral-tag">備註</span>${formatOralLines(rep.note)}</div>` : ''}
+          </div>
+        `;
+      }).join('')
+    : '<p class="muted small">尚無近期口頭回報。</p>';
+
+  const yesterdayHtml = yesterdayEvents.length > 0
+    ? `<ul class="clean-list">${yesterdayEvents.map((yev) => {
+        const loc = yev.location ? `，${escapeHtml(yev.location)}` : '';
+        return `<li><strong>${escapeHtml(yev.timeLabel)}</strong> ${escapeHtml(yev.title)}${loc}</li>`;
+      }).join('')}</ul>`
+    : '<p class="muted small">昨日無額外日曆紀錄。</p>';
 
   let upcomingHtml = '';
   upcomingDays.forEach((dayObj) => {
@@ -648,30 +659,27 @@ function renderBriefingView() {
       }
     });
     if (getWeekdayIndex(dayObj.dateStr) === 4 && (cal.thursdayAfternoonConflicts || []).length > 0) {
-      items.push('<strong>行程壓縮預警：</strong>週四下午已有外部行程佔用時段，常規學校作業長區塊將被壓縮。');
+      items.push('<strong>行程壓縮預警：</strong>週四下午已有外部行程，學校作業長區塊將被壓縮。');
     }
-
     if (items.length > 0) {
       upcomingHtml += `
         <div class="upcoming-day">
-          <div class="upcoming-day-title">${escapeHtml(mmdd)}（週${escapeHtml(dayObj.weekday)}）安排與截止</div>
+          <div class="upcoming-day-title">${escapeHtml(mmdd)}（週${escapeHtml(dayObj.weekday)}）</div>
           <ul class="clean-list">${items.map((s) => `<li>${s}</li>`).join('')}</ul>
         </div>
       `;
     }
   });
-  if (!upcomingHtml) {
-    upcomingHtml = '<p class="muted">未來 6 日無額外截止或待辦。</p>';
-  }
+  if (!upcomingHtml) upcomingHtml = '<p class="muted">未來 6 日無額外截止或待辦。</p>';
 
   const bibleOverdue = (ot.bibleOverdue || []).length > 0
-    ? `積欠 ${ot.bibleOverdue.map((x) => escapeHtml(x.week)).join('、')}（${escapeHtml(ot.bibleOverdue[ot.bibleOverdue.length - 1].content)} 等）`
-    : '目前無積欠';
+    ? `積欠 ${ot.bibleOverdue.map((x) => escapeHtml(x.week)).join('、')}`
+    : '無積欠';
   const bibleNext = ot.bibleNext
-    ? `；下一週 ${escapeHtml(ot.bibleNext.week)}（${escapeHtml((ot.bibleNext.dateStr || '').slice(5).replace('-', '/'))}）為 ${escapeHtml(ot.bibleNext.content)}`
+    ? `；下週 ${escapeHtml(ot.bibleNext.week)} 為 ${escapeHtml(ot.bibleNext.content)}`
     : '';
   const tbNext = ot.textbookNext
-    ? `下一篇為 ${escapeHtml(ot.textbookNext.week)} ${escapeHtml(ot.textbookNext.content)}`
+    ? `下一篇：${escapeHtml(ot.textbookNext.week)} ${escapeHtml(ot.textbookNext.content)}`
     : '已讀完至最新進度';
 
   let hebrewDetails = '每週二 13:00–14:00 考前複習，14:00–17:00 上課與小考。';
@@ -688,7 +696,7 @@ function renderBriefingView() {
         <td>${escapeHtml(d.dateStr)}${d.weekday ? `（${escapeHtml(d.weekday)}）` : ''}</td>
         <td>${escapeHtml(d.hours)} hr</td>
         <td>${escapeHtml(d.rate)}</td>
-        <td>完成 ${escapeHtml(d.tasks)} 項</td>
+        <td>${escapeHtml(d.tasks)} 項</td>
         <td>${escapeHtml(d.details)}</td>
       </tr>
     `).join('')
@@ -706,160 +714,98 @@ function renderBriefingView() {
     `).join('')
     : '<tr><td colspan="5" class="muted">本月尚無已完成案件。</td></tr>';
 
-  const vomDueNote = (vom.dueTasks || []).length > 0
-    ? `尚餘 ${vom.dueTasks.length} 件未完任務（${vom.dueTasks.map((t) => `${escapeHtml(t.title)}，Due ${escapeHtml(t.due)}`).join('；')}）。`
-    : '本月表列任務目前皆已完成。';
-
   const saveSnapshotBtnHtml = (state.selectedDate === state.knownToday && !state.demoMode)
-    ? `<button id="btn-save-archive-now" type="button" class="btn btn-secondary btn-sm">💾 手動存檔今日快照</button>`
+    ? `<button id="btn-save-archive-now" type="button" class="btn btn-secondary btn-sm">存檔今日快照</button>`
     : '';
 
   contentEl.innerHTML = `
     <section class="card">
-      <div class="kpi-grid">
-        <div class="kpi-tile kpi-rose">
-          <div class="kpi-label">今日行程</div>
-          <div class="kpi-value">${todayEvents.length} 項</div>
-          <div class="kpi-sub">${escapeHtml(todayShortSummary)}</div>
-        </div>
-        <div class="kpi-tile kpi-rose">
-          <div class="kpi-label">VOM 字數</div>
-          <div class="kpi-value">${escapeHtml(vomSum.wordsPct)}%</div>
-          <div class="kpi-sub">${formatNumber(vomSum.wordsCurrent)} / ${formatNumber(vomSum.wordsGoal)} 字</div>
-        </div>
-        <div class="kpi-tile kpi-slate">
-          <div class="kpi-label">VOM 工時</div>
-          <div class="kpi-value">${escapeHtml(vomSum.hoursPct)}%</div>
-          <div class="kpi-sub">${escapeHtml(vomSum.hoursCurrent)} / ${escapeHtml(vomSum.hoursGoal)} hr</div>
-        </div>
-        <div class="kpi-tile kpi-slate">
-          <div class="kpi-label">番茄鐘日均</div>
-          <div class="kpi-value">${escapeHtml(pomo.avgHours || '0')} hr</div>
-          <div class="kpi-sub">共 ${escapeHtml(pomo.dayCount || 0)} 日・達標率 ${escapeHtml(pomo.avgRate || '0%')}</div>
-        </div>
-      </div>
-
       <div class="summary-callout">
-        <strong style="color: var(--rose-deep);">一句話能量摘要：</strong><br>
-        ${escapeHtml(m.summary || '')}
-        <div class="cycle-row">
-          <span class="cycle-pill ${cycle.isAlert ? 'is-alert' : ''}">生理週期 D${escapeHtml(cycle.day)}｜${escapeHtml(cycle.label)}</span>
-          <span>${escapeHtml(cycle.tip)}</span>
+        <div class="cycle-row" style="margin-bottom: 6px;">
+          <span class="cycle-pill ${cycle.isAlert ? 'is-alert' : ''}">D${escapeHtml(cycle.day)}｜${escapeHtml(cycle.label)}</span>
+          <span class="muted small">${escapeHtml(cycle.tip)}</span>
         </div>
+        <div>${escapeHtml(m.summary || '')}</div>
       </div>
 
-      <div class="archive-action-row">
-        <span>資料狀態：${state.briefingSource === 'live' ? '即時彙整' : 'DailyArchive 歷史快照'}${state.briefingUpdatedAt ? `（更新於 ${escapeHtml(state.briefingUpdatedAt)}）` : ''}</span>
+      <div style="margin-top: 16px;">
+        <h2>今日行程（${escapeHtml(m.todayStr.slice(5))} 週${escapeHtml(m.weekdayName)}）</h2>
+        <ul class="clean-list">${todayEventsHtml}</ul>
+      </div>
+
+      <div class="archive-action-row" style="margin-top: 14px;">
+        <span class="muted small">VOM 字數 ${escapeHtml(vomSum.wordsPct)}% ・ 工時 ${escapeHtml(vomSum.hoursPct)}% ・ 番茄鐘日均 ${escapeHtml(pomo.avgHours || '0')} hr</span>
         ${saveSnapshotBtnHtml}
       </div>
     </section>
 
     <div class="two-col-cards">
       <section class="card">
-        <h2>今日行程與 24 小時回顧</h2>
-        <div style="margin-bottom: 14px;">
-          <div class="field-label" style="color: var(--slate-deep);">今日行程（${escapeHtml(m.todayStr)} 週${escapeHtml(m.weekdayName)}）</div>
-          <ul class="clean-list">${todayEventsHtml}</ul>
-        </div>
-        <div class="note-box">
-          <div class="field-label" style="color: var(--rose-deep);">過去 24 小時完成回顧（含每日口頭回報）</div>
-          <ul class="clean-list">${reviewHtml}</ul>
-        </div>
+        <h2>口頭回報</h2>
+        <div class="oral-container">${oralHtml}</div>
+        <details class="sub-details" style="margin-top: 12px;">
+          <summary>昨日日曆紀錄</summary>
+          <div style="margin-top: 8px;">${yesterdayHtml}</div>
+        </details>
       </section>
 
       <section class="card">
-        <h2>VOM 本月字數與工時進度</h2>
+        <h2>未來 6 日待辦與截止</h2>
+        ${upcomingHtml}
+      </section>
+    </div>
+
+    <details class="card fold-card">
+      <summary class="fold-summary">課程進度提醒（舊約導論 ${escapeHtml(ot.biblePct || 0)}% / 希伯來文）</summary>
+      <div class="fold-body stack-sm">
+        <div>
+          <div class="progress-meta"><span>舊約聖經閱讀</span><strong>${escapeHtml(ot.bibleProgress || '0%')}（${escapeHtml(ot.biblePct || 0)}%）</strong></div>
+          <div class="progress-track"><div class="progress-fill-rose" style="width: ${bibleBar}%"></div></div>
+          <p class="muted small" style="margin-top: 4px;">${bibleOverdue}${bibleNext}</p>
+        </div>
+        <div>
+          <div class="progress-meta"><span>舊約教科書</span><strong>${escapeHtml(ot.textbookProgress || '0%')}（${escapeHtml(ot.textbookPct || 0)}%）</strong></div>
+          <div class="progress-track progress-track-slate"><div class="progress-fill-slate" style="width: ${tbBar}%"></div></div>
+          <p class="muted small" style="margin-top: 4px;">${tbNext}</p>
+        </div>
+        <div>
+          <strong>希伯來文 II</strong>
+          <p class="muted small" style="margin-top: 4px;">${hebrewDetails}</p>
+        </div>
+      </div>
+    </details>
+
+    <details class="card fold-card">
+      <summary class="fold-summary">VOM 本月進度與完成案件（字數 ${escapeHtml(vomSum.wordsPct)}% ・ 工時 ${escapeHtml(vomSum.hoursPct)}%）</summary>
+      <div class="fold-body stack-sm">
         <div class="progress-group">
-          <div class="progress-meta">
-            <strong>翻譯字數進度</strong>
-            <span>${formatNumber(vomSum.wordsCurrent)} / ${formatNumber(vomSum.wordsGoal)} 字（${escapeHtml(vomSum.wordsPct)}%）</span>
-          </div>
+          <div class="progress-meta"><strong>字數</strong><span>${formatNumber(vomSum.wordsCurrent)} / ${formatNumber(vomSum.wordsGoal)} 字</span></div>
           <div class="progress-track"><div class="progress-fill-rose" style="width: ${wordsBar}%"></div></div>
         </div>
         <div class="progress-group">
-          <div class="progress-meta">
-            <strong>工時累計進度</strong>
-            <span>${escapeHtml(vomSum.hoursCurrent)} / ${escapeHtml(vomSum.hoursGoal)} 小時（${escapeHtml(vomSum.hoursPct)}%）</span>
-          </div>
+          <div class="progress-meta"><strong>工時</strong><span>${escapeHtml(vomSum.hoursCurrent)} / ${escapeHtml(vomSum.hoursGoal)} hr</span></div>
           <div class="progress-track progress-track-slate"><div class="progress-fill-slate" style="width: ${hoursBar}%"></div></div>
         </div>
-        <div class="note-box">
-          <strong>精簡備註：</strong>累計產值參考 $${formatNumber(vomSum.revenueCurrent)}（目標 $${formatNumber(vomSum.revenueGoal)}，均效 ${escapeHtml(vomSum.avgHourlyRate)}/hr）；${vomDueNote}
+        <div class="table-wrap">
+          <table class="data-table slate-head">
+            <thead><tr><th>完成日</th><th>類別</th><th>案件名稱</th><th>工時</th><th>字數</th></tr></thead>
+            <tbody>${vomRows}</tbody>
+          </table>
         </div>
-      </section>
-    </div>
+      </div>
+    </details>
 
-    <div class="two-col-cards">
-      <section class="card">
-        <h2>近期急迫待辦（未來 6 日）</h2>
-        ${upcomingHtml}
-      </section>
-
-      <section class="card">
-        <h2>課程主動提醒專區</h2>
-        <div class="course-remind-box stack-sm">
-          <div>
-            <strong style="color: var(--rose-deep);">《舊約導論 II》閱讀追蹤（總佔 17%）</strong>
-            <div style="margin-top: 8px;">
-              <div class="progress-meta">
-                <span>聖經閱讀（佔 9%）</span>
-                <strong>${escapeHtml(ot.bibleProgress || '0%')}（${escapeHtml(ot.biblePct || 0)}%）</strong>
-              </div>
-              <div class="progress-track"><div class="progress-fill-rose" style="width: ${bibleBar}%"></div></div>
-              <p class="muted small" style="margin-top: 4px;">${bibleOverdue}${bibleNext}</p>
-            </div>
-            <div style="margin-top: 10px;">
-              <div class="progress-meta">
-                <span>教科書閱讀（佔 8%）</span>
-                <strong>${escapeHtml(ot.textbookProgress || '0%')}（${escapeHtml(ot.textbookPct || 0)}%）</strong>
-              </div>
-              <div class="progress-track progress-track-slate"><div class="progress-fill-slate" style="width: ${tbBar}%"></div></div>
-              <p class="muted small" style="margin-top: 4px;">${tbNext}</p>
-            </div>
-          </div>
-          <div>
-            <strong style="color: var(--rose-deep);">《希伯來文 II》每週小考與作業</strong>
-            <p class="muted small" style="margin-top: 4px;">${hebrewDetails}</p>
-          </div>
+    <details class="card fold-card">
+      <summary class="fold-summary">近 5 日番茄鐘明細（日均 ${escapeHtml(pomo.avgHours || '0')} hr）</summary>
+      <div class="fold-body">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>日期</th><th>時數</th><th>達標</th><th>任務</th><th>項目明細</th></tr></thead>
+            <tbody>${pomoRows}</tbody>
+          </table>
         </div>
-      </section>
-    </div>
-
-    <section class="card">
-      <h2>近 5 日番茄鐘專注明細</h2>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>日期</th>
-              <th>時數</th>
-              <th>達標</th>
-              <th>任務</th>
-              <th>項目明細</th>
-            </tr>
-          </thead>
-          <tbody>${pomoRows}</tbody>
-        </table>
       </div>
-    </section>
-
-    <section class="card">
-      <h2>VOM 本月近期完成案件</h2>
-      <div class="table-wrap">
-        <table class="data-table slate-head">
-          <thead>
-            <tr>
-              <th>完成日</th>
-              <th>類別</th>
-              <th>案件名稱</th>
-              <th>工時</th>
-              <th>字數</th>
-            </tr>
-          </thead>
-          <tbody>${vomRows}</tbody>
-        </table>
-      </div>
-    </section>
+    </details>
   `;
 
   const saveBtn = document.getElementById('btn-save-archive-now');
@@ -884,7 +830,7 @@ async function handleManualSaveArchive() {
   } catch (err) {
     showToast(`封存失敗：${err.message}`, true);
     btn.disabled = false;
-    btn.textContent = '💾 手動存檔今日快照';
+    btn.textContent = '存檔今日快照';
   }
 }
 
@@ -942,8 +888,8 @@ function renderBoardView() {
 }
 
 function renderTaskItem(task) {
-  const zoneLabelMap = { red: '🔴 紅區', yellow: '🟡 黃區', green: '🟢 綠區' };
-  const zoneLabel = zoneLabelMap[task.zone] || '🟡 黃區';
+  const zoneLabelMap = { red: '紅區', yellow: '黃區', green: '綠區' };
+  const zoneLabel = zoneLabelMap[task.zone] || '黃區';
   return `
     <div class="task-item zone-${escapeHtml(task.zone)} ${task.completed ? 'is-done' : ''}" data-task-id="${escapeHtml(task.id)}">
       <div class="task-top">
@@ -957,8 +903,8 @@ function renderTaskItem(task) {
           ${task.note ? `<div class="task-note">${escapeHtml(task.note)}</div>` : ''}
         </div>
         <div class="task-actions">
-          <button type="button" class="icon-btn" data-edit-id="${escapeHtml(task.id)}" title="編輯">✏️</button>
-          <button type="button" class="icon-btn" data-delete-id="${escapeHtml(task.id)}" title="刪除">🗑️</button>
+          <button type="button" class="btn-text" data-edit-id="${escapeHtml(task.id)}">編輯</button>
+          <button type="button" class="btn-text btn-text-danger" data-delete-id="${escapeHtml(task.id)}">刪除</button>
         </div>
       </div>
     </div>
@@ -1039,7 +985,7 @@ function openTaskModal(taskId = '', presetDate = '') {
   document.getElementById('task-note').value = existing ? (existing.note || '') : '';
   document.getElementById('task-completed').checked = existing ? Boolean(existing.completed) : false;
 
-  modalTitle.textContent = existing ? '編輯能量看板任務' : '新增能量看板任務';
+  modalTitle.textContent = existing ? '編輯任務' : '新增任務';
   openModal('modal-task');
 }
 
@@ -1096,7 +1042,7 @@ async function handleSaveTaskSubmit(e) {
     showToast(`儲存失敗：${err.message}`, true);
   } finally {
     btn.disabled = false;
-    btn.textContent = '儲存任務';
+    btn.textContent = '儲存';
   }
 }
 
@@ -1124,7 +1070,7 @@ async function handleDeleteTask(taskId) {
 }
 
 /* ============================================================================
- * 分頁三：🍅 番茄鐘 JSON 解析預覽與一鍵匯入
+ * 分頁三：番茄鐘 JSON 解析預覽與一鍵匯入
  * ========================================================================== */
 
 function stripMarkdownFences(raw) {
@@ -1355,7 +1301,7 @@ async function handleImportPomodoro() {
     showToast(`匯入失敗：${err.message}`, true);
   } finally {
     btn.disabled = false;
-    btn.textContent = '一鍵匯入番茄鐘總表';
+    btn.textContent = '匯入總表';
   }
 }
 
@@ -1516,7 +1462,6 @@ function handleSaveSettings(e) {
  * ========================================================================== */
 
 function bindEvents() {
-  // 主分頁切換
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = btn.dataset.tab;
@@ -1532,7 +1477,6 @@ function bindEvents() {
     });
   });
 
-  // 頂部工具鈕
   document.getElementById('btn-calendar').addEventListener('click', openCalendarModal);
   document.getElementById('btn-empty-open-cal').addEventListener('click', openCalendarModal);
   document.getElementById('btn-refresh').addEventListener('click', () => reloadCurrentView());
@@ -1548,7 +1492,6 @@ function bindEvents() {
     switchSelectedDate(getTaipeiTodayStr());
   });
 
-  // 日曆彈窗
   document.getElementById('btn-cal-go').addEventListener('click', () => {
     const val = document.getElementById('calendar-date-input').value;
     switchSelectedDate(val);
@@ -1561,7 +1504,6 @@ function bindEvents() {
     if (chip) switchSelectedDate(chip.dataset.archiveDate);
   });
 
-  // Weekly Board 週切換、篩選與任務操作
   document.getElementById('btn-prev-week').addEventListener('click', () => {
     state.weekStart = addDays(state.weekStart || getMondayOfWeek(state.selectedDate), -7);
     renderBoardView();
@@ -1612,7 +1554,6 @@ function bindEvents() {
 
   document.getElementById('form-task').addEventListener('submit', handleSaveTaskSubmit);
 
-  // 番茄鐘 JSON 匯入
   document.getElementById('btn-parse-pomo').addEventListener('click', handleParsePomodoroJson);
   document.getElementById('btn-import-pomo').addEventListener('click', handleImportPomodoro);
   document.getElementById('chk-pomo-overwrite').addEventListener('change', renderPomoPreview);
@@ -1640,7 +1581,6 @@ function bindEvents() {
     handleParsePomodoroJson();
   });
 
-  // 連線設定彈窗
   document.getElementById('form-settings').addEventListener('submit', handleSaveSettings);
   document.getElementById('btn-test-connection').addEventListener('click', handleTestConnection);
   document.getElementById('btn-enter-demo').addEventListener('click', () => {
@@ -1651,7 +1591,6 @@ function bindEvents() {
     showToast('已切換至示範模式');
   });
 
-  // 通用彈窗關閉
   document.querySelectorAll('[data-close]').forEach((el) => {
     el.addEventListener('click', () => closeModal(el.dataset.close));
   });
