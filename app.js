@@ -95,6 +95,20 @@ function formatNumber(n) {
   return Math.round(num).toLocaleString('en-US');
 }
 
+function isCancelledEvent(text) {
+  return /(停課|取消|暫停上課)/.test(String(text || ''));
+}
+
+function formatSummaryLines(text) {
+  const parts = String(text || '')
+    .split(/[；;\r\n]+/)
+    .map((s) => s.replace(/^[。．.\s]+|[。．.\s]+$/g, '').trim())
+    .filter(Boolean);
+  if (parts.length === 0) return '';
+  if (parts.length === 1) return `<div>${escapeHtml(parts[0])}</div>`;
+  return `<ul class="summary-list">${parts.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul>`;
+}
+
 function formatOralLines(text) {
   const parts = String(text || '')
     .split(/\r?\n|[；;]+/)
@@ -242,7 +256,7 @@ function buildSampleBriefing(dateStr) {
       tip: '恢復常規紅區節奏，守住每日最多 2 個深度工作區塊與 21:30 認知關機線。',
       isAlert: false
     },
-    summary: `目前為示範預覽模式（${dateStr} 週${wd}）。請點選右上角「設定」填入 GAS Web App URL，即可即時讀取試算表與所有子日曆。`,
+    summary: `目前為示範預覽模式（${dateStr} 週${wd}）；請點選右上角「設定」填入 GAS Web App URL，即可即時讀取試算表與所有子日曆。`,
     calendarData: {
       semesterWeek: 'W12',
       todayEvents: [
@@ -612,7 +626,8 @@ function renderBriefingView() {
   const todayEventsHtml = todayEvents.length > 0
     ? todayEvents.map((ev) => {
         const loc = ev.location ? `（${escapeHtml(ev.location)}）` : '';
-        return `<li><strong>${escapeHtml(ev.timeLabel)}</strong> ${escapeHtml(ev.title)}${loc}</li>`;
+        const cls = isCancelledEvent(ev.title) ? ' class="is-cancelled"' : '';
+        return `<li${cls}><strong>${escapeHtml(ev.timeLabel)}</strong> ${escapeHtml(ev.title)}${loc}</li>`;
       }).join('')
     : '<li>今日無已排定行程，保留綠區緩衝並守住 21:30 關機線。</li>';
 
@@ -633,7 +648,8 @@ function renderBriefingView() {
   const yesterdayHtml = yesterdayEvents.length > 0
     ? `<ul class="clean-list">${yesterdayEvents.map((yev) => {
         const loc = yev.location ? `，${escapeHtml(yev.location)}` : '';
-        return `<li><strong>${escapeHtml(yev.timeLabel)}</strong> ${escapeHtml(yev.title)}${loc}</li>`;
+        const cls = isCancelledEvent(yev.title) ? ' class="is-cancelled"' : '';
+        return `<li${cls}><strong>${escapeHtml(yev.timeLabel)}</strong> ${escapeHtml(yev.title)}${loc}</li>`;
       }).join('')}</ul>`
     : '<p class="muted small">昨日無額外日曆紀錄。</p>';
 
@@ -643,29 +659,30 @@ function renderBriefingView() {
     const items = [];
     (dayObj.events || []).forEach((ev) => {
       const loc = ev.location ? ` @${escapeHtml(ev.location)}` : '';
-      items.push(`<strong>${escapeHtml(ev.timeLabel)}</strong> ${escapeHtml(ev.title)}${loc}`);
+      const cls = isCancelledEvent(ev.title) ? ' class="is-cancelled"' : '';
+      items.push(`<li${cls}><strong>${escapeHtml(ev.timeLabel)}</strong> ${escapeHtml(ev.title)}${loc}</li>`);
     });
     (vom.dueTasks || []).forEach((vt) => {
       const dueNorm = normalizeDateInput(vt.due);
       const dueMmdd = dueNorm ? dueNorm : (vt.due ? `${m.todayStr.slice(0, 4)}-${vt.due.replace('/', '-')}` : '');
       if (normalizeDateInput(dueMmdd) === dayObj.dateStr) {
-        items.push(`【VOM Due】${escapeHtml(vt.title)}${vt.category ? `（${escapeHtml(vt.category)}）` : ''}`);
+        items.push(`<li>【VOM Due】${escapeHtml(vt.title)}${vt.category ? `（${escapeHtml(vt.category)}）` : ''}</li>`);
       }
     });
     (course.urgentTodos || []).forEach((td) => {
       if (td.dueStr === dayObj.dateStr) {
         const note = td.note ? `（${escapeHtml(td.note)}）` : '';
-        items.push(`【${escapeHtml(td.course)}・${escapeHtml(td.category)}】${escapeHtml(td.item)}${note}`);
+        items.push(`<li>【${escapeHtml(td.course)}・${escapeHtml(td.category)}】${escapeHtml(td.item)}${note}</li>`);
       }
     });
     if (getWeekdayIndex(dayObj.dateStr) === 4 && (cal.thursdayAfternoonConflicts || []).length > 0) {
-      items.push('<strong>行程壓縮預警：</strong>週四下午已有外部行程，學校作業長區塊將被壓縮。');
+      items.push('<li><strong>行程壓縮預警：</strong>週四下午已有外部行程，學校作業長區塊將被壓縮。</li>');
     }
     if (items.length > 0) {
       upcomingHtml += `
         <div class="upcoming-day">
           <div class="upcoming-day-title">${escapeHtml(mmdd)}（週${escapeHtml(dayObj.weekday)}）</div>
-          <ul class="clean-list">${items.map((s) => `<li>${s}</li>`).join('')}</ul>
+          <ul class="clean-list">${items.join('')}</ul>
         </div>
       `;
     }
@@ -725,7 +742,7 @@ function renderBriefingView() {
           <span class="cycle-pill ${cycle.isAlert ? 'is-alert' : ''}">D${escapeHtml(cycle.day)}｜${escapeHtml(cycle.label)}</span>
           <span class="muted small">${escapeHtml(cycle.tip)}</span>
         </div>
-        <div>${escapeHtml(m.summary || '')}</div>
+        ${formatSummaryLines(m.summary)}
       </div>
 
       <div style="margin-top: 16px;">
@@ -854,6 +871,7 @@ function renderBoardView() {
     const wd = getWeekdayZh(dayDate);
     const isSelected = dayDate === state.selectedDate;
     const isToday = dayDate === state.knownToday;
+    const isPast = dayDate < state.knownToday;
 
     const dayTasks = weekTasks.filter((t) => {
       if (t.date !== dayDate) return false;
@@ -870,18 +888,38 @@ function renderBoardView() {
       ? dayTasks.map((t) => renderTaskItem(t)).join('')
       : '<div class="day-empty">此日尚無符合條件的任務</div>';
 
-    html += `
-      <article class="day-card ${isSelected ? 'is-selected' : ''}">
-        <div class="day-card-head">
-          <div class="day-card-title">
-            <span>${escapeHtml(dayDate.slice(5).replace('-', '/'))}（週${escapeHtml(wd)}）</span>
-            ${badgeHtml}
+    if (isPast) {
+      const doneCount = dayTasks.filter((t) => t.completed).length;
+      const metaText = dayTasks.length === 0 ? '無任務' : `${doneCount}/${dayTasks.length} 完成`;
+      html += `
+        <details class="day-card is-past ${isSelected ? 'is-selected' : ''}" ${isSelected ? 'open' : ''}>
+          <summary class="day-card-head">
+            <div class="day-card-title">
+              <span>${escapeHtml(dayDate.slice(5).replace('-', '/'))}（週${escapeHtml(wd)}）</span>
+              ${badgeHtml}
+            </div>
+            <span class="past-summary-meta">${escapeHtml(metaText)}</span>
+          </summary>
+          <div class="day-card-body">
+            <div class="day-tasks">${tasksHtml}</div>
+            <button type="button" class="btn btn-ghost btn-sm" data-add-day="${escapeHtml(dayDate)}">＋ 補記任務</button>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" data-add-day="${escapeHtml(dayDate)}" title="新增這天的任務">＋</button>
-        </div>
-        <div class="day-tasks">${tasksHtml}</div>
-      </article>
-    `;
+        </details>
+      `;
+    } else {
+      html += `
+        <article class="day-card ${isSelected ? 'is-selected' : ''}">
+          <div class="day-card-head">
+            <div class="day-card-title">
+              <span>${escapeHtml(dayDate.slice(5).replace('-', '/'))}（週${escapeHtml(wd)}）</span>
+              ${badgeHtml}
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" data-add-day="${escapeHtml(dayDate)}" title="新增這天的任務">＋</button>
+          </div>
+          <div class="day-tasks">${tasksHtml}</div>
+        </article>
+      `;
+    }
   }
 
   grid.innerHTML = html;
@@ -890,8 +928,9 @@ function renderBoardView() {
 function renderTaskItem(task) {
   const zoneLabelMap = { red: '紅區', yellow: '黃區', green: '綠區' };
   const zoneLabel = zoneLabelMap[task.zone] || '黃區';
+  const cancelledCls = isCancelledEvent(task.title) ? ' is-cancelled' : '';
   return `
-    <div class="task-item zone-${escapeHtml(task.zone)} ${task.completed ? 'is-done' : ''}" data-task-id="${escapeHtml(task.id)}">
+    <div class="task-item zone-${escapeHtml(task.zone)} ${task.completed ? 'is-done' : ''}${cancelledCls}" data-task-id="${escapeHtml(task.id)}">
       <div class="task-top">
         <input type="checkbox" class="task-check" data-toggle-id="${escapeHtml(task.id)}" ${task.completed ? 'checked' : ''} aria-label="切換完成狀態">
         <div class="task-main">
