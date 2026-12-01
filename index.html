@@ -12,11 +12,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="行程表">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <div class="app-shell">
-    <!-- 頂部導覽列：移除英文眉標與所有 Emoji -->
+    <!-- 頂部導覽列 -->
     <header class="topbar">
       <div class="topbar-brand">
         <div class="brand-title-row">
@@ -47,7 +47,7 @@
       </div>
     </div>
 
-    <!-- 主分頁切換列：純文字 -->
+    <!-- 主分頁切換列 -->
     <nav class="tab-bar" role="tablist" aria-label="主要功能分頁">
       <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="briefing">今日簡報</button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="board">能量看板</button>
@@ -86,7 +86,7 @@
           <button id="btn-add-task" type="button" class="btn btn-primary">新增任務</button>
         </div>
 
-        <!-- 三層級能量配額儀表：精簡標題 -->
+        <!-- 三層級能量配額儀表 -->
         <div class="quota-box">
           <div class="quota-top">
             <span class="quota-title">本週能量配額</span>
@@ -105,7 +105,7 @@
           <div id="quota-advice" class="quota-advice"></div>
         </div>
 
-        <!-- 篩選膠囊：純文字 + 色點（不再用圓形 Emoji） -->
+        <!-- 篩選膠囊 -->
         <div class="filter-pills" role="group" aria-label="能量分區篩選">
           <button type="button" class="pill active" data-filter="all">全部</button>
           <button type="button" class="pill" data-filter="red">紅區</button>
@@ -285,6 +285,6 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
