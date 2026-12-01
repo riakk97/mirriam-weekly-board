@@ -304,6 +304,7 @@ a {
 .card h2 {
   margin: 0 0 12px 0;
   font-size: 17px;
+  letter-spacing: 0.02em;
   color: var(--rose-deep);
   border-bottom: 1px solid var(--border);
   padding-bottom: 8px;
@@ -518,10 +519,16 @@ a {
   margin: 0;
   padding-left: 18px;
   font-size: 13.5px;
+  line-height: 1.65;
+  word-break: break-word;
 }
 
 .clean-list li {
   margin-bottom: 5px;
+}
+
+.clean-list li + li {
+  margin-top: 6px;
 }
 
 .upcoming-day {
@@ -857,23 +864,35 @@ a {
 
 .task-actions {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 2px;
   flex-shrink: 0;
 }
 
 .icon-btn {
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--ink-muted);
   cursor: pointer;
-  padding: 2px 5px;
-  border-radius: 4px;
-  font-size: 13px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-family: inherit;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .icon-btn:hover {
-  background: rgba(43, 34, 30, 0.08);
+  background: rgba(43, 34, 30, 0.06);
   color: var(--ink);
+}
+
+.task-actions .icon-btn:last-child:hover,
+.icon-btn[data-action="delete"]:hover {
+  background: var(--zone-red-bg);
+  border-color: var(--zone-red-border);
+  color: var(--rose-deep);
 }
 
 /* 番茄鐘 JSON 匯入 */
@@ -1162,6 +1181,70 @@ a {
   background: var(--rose-deep);
 }
 
+/* 次要數據預設收合 (<details>) */
+details {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+details > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 14px 18px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--slate-deep);
+  background: var(--bg-warm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  user-select: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary::after {
+  content: "+";
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+details[open] > summary {
+  border-bottom: 1px solid var(--border);
+  color: var(--rose-deep);
+}
+
+details[open] > summary::after {
+  content: "−";
+  color: var(--rose-deep);
+}
+
+details > summary:hover {
+  background: var(--rose-tint);
+  color: var(--rose-deep);
+}
+
+details > :not(summary) {
+  padding: 16px 18px;
+}
+
+details > .card {
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  margin: 0;
+}
+
 @media (max-width: 760px) {
   .app-shell {
     padding: 12px 10px 40px;
@@ -1171,6 +1254,12 @@ a {
   }
   .card {
     padding: 15px 14px;
+  }
+  details > summary {
+    padding: 12px 14px;
+  }
+  details > :not(summary) {
+    padding: 14px;
   }
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
