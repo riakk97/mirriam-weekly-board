@@ -846,6 +846,7 @@ details.event-fold[open] > summary.event-summary::after {
 .board-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  align-items: start;
   gap: 14px;
 }
 
@@ -1402,8 +1403,10 @@ details.sub-details[open] > summary::after {
 
 /* 過去日期預設收合 */
 details.day-card.is-past {
+  display: block;
   padding: 0;
   opacity: 0.78;
+  overflow: hidden;
 }
 
 details.day-card.is-past[open] {
